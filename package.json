@@ -1,0 +1,11 @@
+{
+  "name": "apex-startup",
+  "private": true,
+  "type": "module",
+  "version": "2.0.0",
+  "workspaces": ["apps/api"],
+  "scripts": {
+    "dev": "node apps/api/server.js",
+    "start": "node apps/api/server.js"
+  }
+}

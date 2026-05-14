@@ -1,0 +1,73 @@
+services:
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: apex-ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11435:11434"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/11434' 2>/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  model-init:
+    image: ollama/ollama:latest
+    container_name: apex-model-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["sh", "-c", "ollama pull qwen2.5:7b && ollama pull nomic-embed-text"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: apex-api
+    ports:
+      - "4002:4001"
+    environment:
+      - PORT=4001
+      - OLLAMA_HOST=http://ollama:11434
+      - APEX_MODEL=qwen2.5:7b
+      - APEX_MAX_STEPS=12
+      - APEX_LLM_TIMEOUT_MS=300000
+      - APEX_LLM_RETRIES=2
+      - APEX_TOOL_TIMEOUT_MS=20000
+      - APEX_DATA_DIR=/app/data
+      # Model routing: modelo rápido para classification/resumen (opcional)
+      # - APEX_FAST_MODEL=qwen2.5:1.5b
+      # Embeddings para vector memory
+      - APEX_EMBED_MODEL=nomic-embed-text
+      # - APEX_API_KEY=change-me   # descomentar para habilitar auth
+    volumes:
+      - apex_data:/app/data
+      # NOTE: NO montar rutas del host (~/Desktop, /, etc) aquí.
+      # El workspace del agente debe permanecer aislado dentro del volumen apex_data.
+      # Si necesitás exportar artefactos, usá `docker cp` o un mount read-only a una subcarpeta controlada.
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: nginx:alpine
+    container_name: apex-web
+    ports:
+      - "3000:80"
+    volumes:
+      - ./apps/web:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  apex_data:

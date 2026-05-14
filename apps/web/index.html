@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APEX — Sistema de Agente Autónomo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- TOPBAR INSTITUCIONAL -->
+  <header class="topbar" role="banner">
+    <div class="topbar__inner">
+      <div class="topbar__brand">
+        <div class="topbar__logo-mark" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="15,3 27,9 27,21 15,27 3,21 3,9" fill="none" stroke="#ffffff" stroke-width="2"/>
+            <polygon points="15,8 22,12 22,19 15,23 8,19 8,12" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.7)" stroke-width="1.2"/>
+            <circle cx="15" cy="15" r="3.5" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div class="topbar__brand-text">
+          <span class="topbar__brand-name">APEX</span>
+          <span class="topbar__brand-tagline">Sistema de Agente Autónomo</span>
+        </div>
+      </div>
+      <div class="topbar__meta">
+        <span class="topbar__version">v2.0</span>
+        <div class="topbar__divider" aria-hidden="true"></div>
+        <span class="topbar__env-label">Entorno local</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- SUBNAVBAR / BREADCRUMB -->
+  <nav class="subnav" role="navigation" aria-label="Navegacion principal">
+    <div class="subnav__inner">
+      <ol class="breadcrumb" aria-label="Ruta de navegacion">
+        <li class="breadcrumb__item">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <path d="M6 1.5L11 5.5V11H7.5V8H4.5V11H1V5.5L6 1.5Z" fill="currentColor"/>
+          </svg>
+          Sistema
+        </li>
+        <li class="breadcrumb__sep" aria-hidden="true">&rsaquo;</li>
+        <li class="breadcrumb__item breadcrumb__item--active" aria-current="page">Agente Autonomo</li>
+      </ol>
+      <div class="subnav__right">
+        <span class="subnav__tech">Ollama &middot; Node.js &middot; ReAct</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content" role="main">
+    <div class="container">
+
+      <!-- PANEL DE COMANDO -->
+      <section class="card command-card" aria-labelledby="cmd-title">
+        <div class="card__header">
+          <div class="card__header-left">
+            <svg class="card__header-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="15" height="15" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M5 9.5L8 12.5L13 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <h2 class="card__title" id="cmd-title">Nueva Tarea</h2>
+          </div>
+          <span class="card__subtitle">Ingrese un objetivo para el agente autonomo</span>
+        </div>
+
+        <div class="card__body">
+
+          <!-- INPUT ROW -->
+          <div class="input-row">
+            <div class="input-wrapper">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M11 11L14.5 14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <input
+                id="input"
+                type="text"
+                placeholder="Ej: Crear archivo notas.txt con 3 ideas de proyecto"
+                autocomplete="off"
+                aria-label="Objetivo del agente"
+              />
+            </div>
+
+            <div class="select-wrapper">
+              <select id="mode" title="Modo de ejecucion" aria-label="Modo de ejecucion">
+                <option value="autonomous" selected>Autonomo (ReAct)</option>
+                <option value="classic">Clasico (plan/exec/critic)</option>
+              </select>
+              <svg class="select-chevron" width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                <path d="M2 4L5.5 7.5L9 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+
+            <div class="btn-group">
+              <button id="btn-run" class="btn btn--primary" onclick="run()" aria-label="Ejecutar tarea">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+                  <polygon points="2.5,1.5 12,6.5 2.5,11.5" fill="currentColor"/>
+                </svg>
+                Ejecutar
+              </button>
+              <button id="btn-stop" class="btn btn--danger" onclick="stop()" disabled aria-label="Detener ejecucion">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                  <rect x="1.5" y="1.5" width="8" height="8" rx="1.5" fill="currentColor"/>
+                </svg>
+                Detener
+              </button>
+            </div>
+          </div>
+
+          <!-- STATUS BAR -->
+          <div class="status-bar" role="status" aria-live="polite">
+            <div class="status-chips">
+
+              <div class="chip">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+                  <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.3"/>
+                  <path d="M6.5 4V6.8L8.2 8.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="session" class="tag">Sesion: —</span>
+              </div>
+
+              <div class="chip">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+                  <rect x="2" y="3" width="9" height="7" rx="1" stroke="currentColor" stroke-width="1.3"/>
+                  <path d="M4.5 6H8.5M4.5 8H7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+                <span id="stepcount" class="tag">Pasos: 0</span>
+              </div>
+
+              <div class="chip">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+                  <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.3"/>
+                  <circle cx="6.5" cy="6.5" r="2.2" fill="currentColor"/>
+                </svg>
+                <span id="state" class="tag">Inactivo</span>
+              </div>
+
+            </div>
+
+            <button class="btn btn--ghost btn--sm" onclick="clearMemory()" aria-label="Limpiar memoria de largo plazo">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+                <path d="M2.5 4H10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                <path d="M5 4V3H8V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4.5 4V10.5H8.5V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6 6.5V9M7.5 6.5V9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+              Limpiar memoria
+            </button>
+          </div>
+
+          <!-- HERRAMIENTAS (collapsible) -->
+          <details class="hint-details">
+            <summary class="hint-summary">
+              <div class="hint-summary__left">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="M7 6V9.5M7 4.5V4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                Herramientas disponibles
+              </div>
+              <svg class="hint-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </summary>
+            <div id="hint" class="hint">
+              <div class="hint__badges">
+                <span class="tool-badge">fs.mkdir</span>
+                <span class="tool-badge">fs.list</span>
+                <span class="tool-badge">fs.read</span>
+                <span class="tool-badge">fs.write</span>
+                <span class="tool-badge">shell.exec</span>
+                <span class="tool-badge">http.get</span>
+                <span class="tool-badge">code.generate</span>
+                <span class="tool-badge">project.scaffold</span>
+                <span class="tool-badge">archive.zip</span>
+                <span class="tool-badge">code.run</span>
+                <span class="tool-badge">test.run</span>
+                <span class="tool-badge">memory.search</span>
+                <span class="tool-badge">agent.finish</span>
+              </div>
+              <p class="hint__note">
+                Workspace: <code>/app/data/workspace</code> &mdash; El modo <em>project</em> se activa automaticamente para objetivos complejos.
+              </p>
+            </div>
+          </details>
+
+        </div>
+      </section>
+
+      <!-- GRID PRINCIPAL: 60 / 40 -->
+      <div class="main-grid">
+
+        <!-- LIVE TRACE (izquierda, 60%) -->
+        <section class="card trace-card" aria-labelledby="trace-title">
+          <div class="card__header card__header--accent">
+            <div class="card__header-left">
+              <svg class="card__header-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M1.5 4H14.5M1.5 8H10M1.5 12H12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <h3 class="card__title" id="trace-title">Trazado en Vivo</h3>
+            </div>
+            <div class="trace-live-badge" id="trace-indicator" aria-hidden="true">
+              <span class="trace-live-dot"></span>
+              <span class="trace-live-text">LIVE</span>
+            </div>
+          </div>
+          <div id="trace" class="trace" role="log" aria-live="polite" aria-label="Registro de ejecucion del agente"></div>
+        </section>
+
+        <!-- COLUMNA DERECHA (40%) -->
+        <div class="right-column">
+
+          <!-- RESULTADO FINAL -->
+          <section class="card result-card" aria-labelledby="final-title">
+            <div class="card__header">
+              <div class="card__header-left">
+                <svg class="card__header-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M4.5 8L7 10.5L11.5 5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <h3 class="card__title" id="final-title">Resultado Final</h3>
+              </div>
+            </div>
+            <div class="card__body card__body--flush">
+              <pre id="final" class="final-output" role="region" aria-label="Resultado final del agente">(esperando ejecucion...)</pre>
+            </div>
+          </section>
+
+          <!-- MEMORIA RECIENTE -->
+          <section class="card memory-card" aria-labelledby="memory-title">
+            <div class="card__header">
+              <div class="card__header-left">
+                <svg class="card__header-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <ellipse cx="8" cy="4.5" rx="5.5" ry="2.5" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M2.5 4.5V11.5C2.5 12.88 5 14 8 14S13.5 12.88 13.5 11.5V4.5" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M2.5 8C2.5 9.38 5 10.5 8 10.5S13.5 9.38 13.5 8" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+                <h3 class="card__title" id="memory-title">Memoria Reciente</h3>
+              </div>
+            </div>
+            <div id="memory" class="memory" role="region" aria-label="Memoria de sesiones recientes"></div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <div class="footer__inner">
+        <span class="footer__copy">APEX v2 &mdash; Sistema de Agente Autonomo Local-First</span>
+        <span class="footer__tech">Ollama &middot; Node.js &middot; Patron ReAct</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
