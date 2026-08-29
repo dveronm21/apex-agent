@@ -1,81 +1,82 @@
-# APEX v2 — Autonomous Local-First Agent
+# APEX v2 — Agente autónomo con prioridad local
 
-Agente autónomo con LLM local (Ollama), diseñado para superar las fallas conocidas
-de frameworks como OpenClaw, AutoGPT y BabyAGI.
+Agente autónomo basado en un modelo de lenguaje ejecutado localmente mediante Ollama. Está pensado para trabajar con mayor control, límites claros y mejor trazabilidad que otros enfoques de agentes autónomos.
 
-## Qué corrige respecto a la competencia
+## Qué problemas intenta resolver
 
-| Problema reportado | Solución APEX v2 |
+| Problema habitual | Enfoque de APEX v2 |
 |---|---|
-| OpenClaw ignoró STOP y borró semanas de correos | `STOP` se honra en cada iteración del loop (`/stop/:sessionId`) |
-| Skills maliciosas en ClawHub (824 detectadas) | Sin skills externas; tool registry local y auditable |
-| 30k instancias expuestas sin auth | `APEX_API_KEY` opcional con verificación en middleware |
-| Token blow-up (envío de todo el historial) | Scratchpad con trimming + Memory Pointer Pattern |
-| AutoGPT bucles infinitos | Detector de repetición de tool+args + `APEX_MAX_STEPS` |
-| BabyAGI pierde foco del objetivo | Objetivo inyectado en cada prompt + reflexión estructurada |
-| Hallucination silenciosa | Critic con JSON verdict + refinamiento |
-| Tool timeouts bloquean al agente | `AbortController` + `APEX_TOOL_TIMEOUT_MS` por tool |
-| Context window overflow | Outputs > N chars se guardan como artifact y se referencian |
-| Fallas silenciosas de LLM | Circuit breaker + reintentos con backoff |
+| El agente ignora una orden de detención | `STOP` se verifica en cada iteración mediante `/stop/:sessionId` |
+| Extensiones externas poco confiables | Registro de herramientas local y auditable |
+| Servicios expuestos sin autenticación | `APEX_API_KEY` opcional con validación en el servidor |
+| Crecimiento excesivo del contexto | Memoria de trabajo recortada y referencias a artefactos |
+| Bucles infinitos | Detector de repetición de herramienta y argumentos + `APEX_MAX_STEPS` |
+| Pérdida de foco | El objetivo se vuelve a incorporar en cada paso |
+| Respuestas incorrectas sin revisión | Agente crítico con veredicto estructurado y posibilidad de refinamiento |
+| Herramientas que quedan bloqueadas | `AbortController` + `APEX_TOOL_TIMEOUT_MS` |
+| Exceso de información en contexto | Resultados grandes se guardan como artefactos y se referencian |
+| Fallas del modelo | Cortacircuito y reintentos con espera progresiva |
 
 ## Arquitectura
 
-```
+```text
                 ┌─────────────────────────────────────────────────┐
-                │                   apps/web (UI)                  │
-                │  Live trace SSE · Stop · Modo · Memoria reciente │
+                │                 Interfaz web                     │
+                │  Traza en vivo · Detener · Modo · Memoria       │
                 └──────────────────────┬──────────────────────────┘
-                                       │  /run/stream · /stop · /memory
+                                       │
                 ┌──────────────────────▼──────────────────────────┐
-                │              apps/api (Express)                  │
-                │  SSE · JSON · API key opcional · rate limits     │
+                │                API Express                       │
+                │   Eventos · JSON · Clave opcional · Límites     │
                 └──────────────────────┬──────────────────────────┘
                                        │
               ┌────────────────────────┼──────────────────────────┐
               │                        │                          │
  ┌────────────▼───────────┐ ┌──────────▼──────────┐ ┌─────────────▼──────────┐
- │ runtime/react_loop.js  │ │ agents/ (classic)   │ │ memory/store.js        │
- │ Think → Act → Observe  │ │ planner→exec→critic │ │ Scratchpad + LTM JSONL │
- │ loop-detect · budget   │ │                     │ │ Artifact pointer       │
+ │ Ciclo autónomo         │ │ Agentes clásicos    │ │ Memoria                │
+ │ Pensar→Actuar→Observar │ │ plan→ejec→crítica   │ │ Trabajo + largo plazo  │
+ │ límite y anti-bucle    │ │                     │ │ Artefactos externos    │
  └────────────┬───────────┘ └─────────────────────┘ └────────────────────────┘
               │
    ┌──────────▼────────────┐   ┌────────────────┐   ┌─────────────┐
-   │ tools/ (FS, shell,    │◄──┤ safety/guard   │──►│ llm.js      │
-   │  http, memory, finish)│   │ allowlist+stop │   │ Ollama+retry│
+   │ Herramientas locales  │◄──┤ Guardas        │──►│ Ollama      │
+   │ archivos, consola,    │   │ allowlist+STOP │   │ reintentos  │
+   │ HTTP y memoria        │   │                │   │             │
    └───────────────────────┘   └────────────────┘   └─────────────┘
 ```
 
-## Modos
+## Modos de funcionamiento
 
-- **Autónomo (default)** — ReAct loop: el agente razona, llama herramientas, observa y repite hasta `agent.finish` o `MAX_STEPS`.
-- **Clásico** — `planner → executor → critic → retry-si-improve`. Retro-compatible con v1.
+- **Autónomo:** el agente piensa, usa herramientas, observa resultados y repite hasta finalizar o alcanzar el límite de pasos.
+- **Clásico:** planificador → ejecutor → crítico → reintento cuando corresponde.
 
 ## Herramientas incluidas
 
-- `fs.read`, `fs.write`, `fs.list` — sandboxed en `data/workspace`
-- `shell.exec` — allowlist estricta + patrones peligrosos bloqueados
-- `http.get` — solo http/https, con timeout
-- `memory.search` — consulta sesiones pasadas
-- `artifact.save` — Memory Pointer Pattern para outputs grandes
-- `agent.finish` — señal de terminación
+- `fs.read`, `fs.write`, `fs.list` — operaciones de archivos dentro de un espacio controlado.
+- `shell.exec` — ejecución de comandos con lista de permitidos y bloqueos de patrones peligrosos.
+- `http.get` — solicitudes HTTP/HTTPS con tiempo máximo.
+- `memory.search` — búsqueda en sesiones anteriores.
+- `artifact.save` — almacenamiento de resultados grandes fuera del contexto principal.
+- `agent.finish` — señal de finalización.
 
 ## Requisitos
 
-- Node 18+ (Docker usa 20)
-- Ollama con `llama3`
+- Node.js 18 o superior.
+- Ollama con un modelo compatible, por ejemplo `llama3`.
 
 ```bash
 ollama pull llama3
 ```
 
-## Ejecutar local
+## Ejecutar localmente
 
 ```bash
 cd apex-startup
 npm install
 npm run dev
-# luego abrir apps/web/index.html
 ```
+
+Luego abrir la interfaz ubicada en `apps/web/index.html`.
 
 ## Ejecutar con Docker
 
@@ -83,46 +84,44 @@ npm run dev
 docker-compose up --build
 ```
 
-- API:  http://localhost:4001
-- UI:   http://localhost:3000
+- API: `http://localhost:4001`
+- Interfaz: `http://localhost:3000`
 
-## Endpoints
+## Rutas principales de la API
 
-| Método | Ruta                         | Descripción                               |
-|--------|------------------------------|-------------------------------------------|
-| GET    | `/health`                    | Estado + reachability de Ollama + breaker |
-| GET    | `/tools`                     | Catálogo de herramientas                  |
-| POST   | `/run`                       | Ejecutar (modo: `autonomous` \| `classic`)|
-| GET    | `/run/stream?objective=...`  | SSE del loop autónomo                     |
-| POST   | `/stop/:sessionId`           | STOP honrado en la próxima iteración      |
-| GET    | `/memory/recent`             | Últimas 20 sesiones                       |
-| GET    | `/memory/search?q=...`       | Búsqueda léxica en LTM                    |
-
-## Variables de entorno
-
-| Variable                 | Default                   | Descripción                             |
-|--------------------------|---------------------------|-----------------------------------------|
-| `OLLAMA_HOST`            | `http://localhost:11434`  | Endpoint de Ollama                      |
-| `APEX_MODEL`             | `llama3`                  | Modelo a usar                           |
-| `APEX_MAX_STEPS`         | `12`                      | Pasos máximos en loop autónomo          |
-| `APEX_LLM_TIMEOUT_MS`    | `120000`                  | Timeout por llamada al LLM              |
-| `APEX_LLM_RETRIES`       | `2`                       | Reintentos con backoff                  |
-| `APEX_TOOL_TIMEOUT_MS`   | `20000`                   | Timeout por tool                        |
-| `APEX_ALLOWED_SHELL`     | lista segura              | Comandos permitidos (csv)               |
-| `APEX_DATA_DIR`          | `./data`                  | Ruta para LTM + artifacts               |
-| `APEX_API_KEY`           | (vacío = auth off)        | Si se setea, exige `x-api-key`          |
+| Método | Ruta | Función |
+|---|---|---|
+| GET | `/health` | Estado general, Ollama y cortacircuito |
+| GET | `/tools` | Catálogo de herramientas |
+| POST | `/run` | Ejecutar una tarea |
+| GET | `/run/stream?objective=...` | Seguimiento en vivo del ciclo autónomo |
+| POST | `/stop/:sessionId` | Solicitar detención |
+| GET | `/memory/recent` | Consultar sesiones recientes |
+| GET | `/memory/search?q=...` | Buscar en memoria de largo plazo |
 
 ## Seguridad por defecto
 
-- Comandos destructivos (`rm -rf`, `format`, `shutdown`, `mkfs`, `dd`, curl|sh) bloqueados siempre
-- Path traversal bloqueado en FS tools
-- Artifact storage separado del contexto del LLM
-- STOP inmediato — inspirado en el incidente OpenClaw de Summer Yue (feb 2026)
+- Comandos destructivos críticos bloqueados.
+- Protección contra recorrido de rutas fuera del espacio permitido.
+- Artefactos separados del contexto del modelo.
+- Límite de pasos para evitar ciclos indefinidos.
+- Tiempos máximos por herramienta.
+- Autenticación opcional mediante clave de API.
 
-## Roadmap
+## Evolución prevista
 
-- Vector memory (FAISS/Qdrant) opcional
-- Multi-agent validation (segundo crítico)
-- Plugins firmados (no como ClawHub)
-- Telemetría OTEL
-- Frontend con gráfico del árbol de decisiones
+- Memoria vectorial opcional.
+- Validación mediante un segundo agente crítico.
+- Extensiones firmadas y auditables.
+- Telemetría con OpenTelemetry.
+- Interfaz con visualización del árbol de decisiones.
+
+---
+
+<div align="center">
+
+**Desarrollado por [Douglas Verón](https://github.com/dveronm21)**
+
+*Automatización · Inteligencia artificial local · Seguridad · Ingeniería de software*
+
+</div>
